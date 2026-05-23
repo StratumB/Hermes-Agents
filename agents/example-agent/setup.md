@@ -2,11 +2,19 @@
 
 > ### Is this your first Hermes agent?
 >
-> **Every agent in this repo runs on an "agent host"** — a Linux environment (LXC container, Docker container, VM, or bare-metal box) reachable over SSH. Before you start any agent-specific steps below, you need a host ready and reachable.
+> **Every agent in this repo runs on an "agent host"** — a Linux environment (LXC container, Docker container, VM, or bare-metal box) reachable to its operator. Before you start any agent-specific steps below, you need a host ready.
 >
-> - If you've **never built a Hermes agent host before**, stop here and pick a platform from [`../../infrastructure/README.md`](../../infrastructure/README.md), then follow that platform's guide. Come back when you can `ssh root@<your-host-ip>` successfully.
-> - If you've already built a host once and just need another for this agent, return to the same platform guide and skim — most guides have a Contents TOC that lets you jump past the prerequisites.
+> - If you've **never built a Hermes agent host before**, stop here and pick a platform from [`../../infrastructure/README.md`](../../infrastructure/README.md), then follow that platform's guide. Come back when the platform guide's verification step passes.
+> - If you've already built a host once and just need another for this agent, return to the same platform guide and skim.
 > - If you intend to **share an existing host** with this agent rather than create a new one, see *Host model* below.
+>
+> ### Which platform style are you on?
+>
+> The procedure below is written for **Style 1 (SSH-able host)** — Proxmox+LXC, VMs, bare metal. Steps assume you can `ssh root@<host>` and run `apt`, `useradd`, and `systemctl` directly. This is the default and covers most platforms.
+>
+> If you picked **Style 2 (Docker / application container)**, the procedure here doesn't apply directly. Build-time setup (installing dependencies, creating the service user, installing the agent) happens in a `Dockerfile`, and runtime configuration happens in a compose service stanza. See the [Docker guide §7 — How agents map onto this platform](../../infrastructure/docker/01-docker-engine-setup.md#7-how-agents-map-onto-this-platform) for the template, and adapt the per-agent specifics from this file accordingly.
+>
+> (A dedicated Style 2 section of this template is outstanding work — when you stand up your first Docker-hosted agent, capture the deltas and consider folding them in.)
 
 ---
 
