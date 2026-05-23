@@ -48,7 +48,7 @@ This agent assumes:
 *(Pick one and write a single-sentence justification. See [root README — Host-to-agent model](../../README.md#host-to-agent-model--hybrid-when-to-use-which) for the decision framework. Host model is independent of platform — the same agent can be dedicated or shared regardless of whether the host is a CT, a container, or a VM.)*
 
 - **Dedicated host** — *Justification placeholder, e.g. "This agent runs Docker internally and needs container-runtime privileges, so it gets its own host."*
-- *or* **Shared host** — *Justification placeholder, e.g. "Pure-Python, low traffic, shares a model cache with three other agents — colocated on `hermes-shared-01`."*
+- *or* **Shared host** — *Justification placeholder, e.g. "Pure-Python, low traffic, shares a model cache with three other agents — colocated on `hermes-multi-agent`."*
 
 ---
 

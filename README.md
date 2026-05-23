@@ -1,4 +1,4 @@
-# Hermes Army
+# Hermes Agents
 
 A documentation and operations repository for designing, deploying, and operating a fleet of **Hermes agents** — purpose-built AI agents, each with a specialized skill set — running on whatever platform fits your environment.
 
@@ -49,14 +49,15 @@ Regardless of platform, the contract is the same: every agent lives on an **agen
 ## Repository structure
 
 ```
-Hermes Army/
+Hermes-Agents/
 ├── README.md                                       # this file
 ├── infrastructure/                                 # how to build an agent host (per platform)
 │   ├── README.md                                   # platform-guide index + host requirements
-│   ├── proxmox-lxc/                                # validated platform guide
+│   ├── proxmox-lxc/                                # validated platform guide (Style 1)
 │   │   └── 01-proxmox-debian13-lxc-setup.md
-│   ├── docker/                                     # planned
-│   └── cloud-vm/                                   # planned
+│   ├── docker/                                     # validated platform guide (Style 2)
+│   │   └── 01-docker-engine-setup.md
+│   └── cloud-vm/                                   # planned (Style 1)
 └── agents/                                         # one directory per agent type
     ├── README.md                                   # agent conventions + index
     └── example-agent/                              # template for new agents
@@ -75,7 +76,7 @@ Hermes Army/
 
 ## Quick start
 
-1. **Pick a platform** for your agent host. See [`infrastructure/README.md`](infrastructure/README.md) for the available guides and a short decision rubric. Currently validated: Proxmox VE + LXC. Planned: Docker, cloud VMs.
+1. **Pick a platform** for your agent host. See [`infrastructure/README.md`](infrastructure/README.md) for the available guides and a short decision rubric. Currently validated: **Proxmox VE + LXC** (Style 1 — SSH-able host) and **Docker Engine + Compose** (Style 2 — one agent per container). Planned: cloud VMs, Docker Swarm, Kubernetes.
 2. **Build one agent host** by following the platform guide end-to-end. When you finish, `ssh root@<host-ip>` should land you inside.
 3. **Pick an agent.** Browse [`agents/`](agents/), pick or create one, and follow its `setup.md`. The agent setup doc starts with a first-time-reader callout that points back to step 1 if you skipped it.
 4. **Verify.** Run the smoke test at the end of the agent's `setup.md`.
@@ -174,7 +175,10 @@ If your environment differs significantly from a platform guide's validated vers
 
 ## Conventions
 
-- **Hostnames** for agents follow the pattern `hermes-<role>-<nn>` (e.g. `hermes-worker-01`). The hostname is the same regardless of underlying platform; only the *type* of thing being named differs (a container ID, a VM name, a DNS A record).
+- **Hostnames** follow one of two patterns, chosen per host based on the [host-to-agent model](#host-to-agent-model--hybrid-when-to-use-which) decision — pick before you create the host, not after:
+    - **Pattern A — Dedicated host per agent:** `hermes-<role>-<nn>` (e.g. `hermes-worker-01`). The `<role>` names the single agent the host carries; `-<nn>` enumerates instances of that role and may be dropped when there's only one (`hermes-orchestrator`).
+    - **Pattern B — Shared multi-agent host:** `hermes-multi-agent` (e.g. `hermes-multi-agent-01` if you ever stand up more than one). No `<role>` — the agents on this host are listed *inside* (e.g. `systemctl list-units 'hermes-*'`), not encoded in the hostname.
+    - The convention is the same regardless of underlying platform; only the *type* of thing being named differs (a container ID, a VM name, a DNS A record).
 - **Stable network identity** for every agent — static IP, DHCP reservation, or stable DNS. DHCP-on-the-fly is for one-off testing only.
 - **SSH key auth** primary, **strong root password** as fallback. Never disable password auth without confirming you have an alternate recovery path (the Proxmox host console, the cloud provider's serial console, a physical keyboard, etc.).
 - **Markdown** for every doc. No proprietary formats. ASCII tables and code fences only.

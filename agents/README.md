@@ -37,7 +37,10 @@ Optional additions (add only if needed):
 ## Naming conventions
 
 - **Directory name:** lowercase, hyphenated, descriptive. The directory name *is* the agent type. Examples: `log-analyzer`, `pdf-summarizer`, `code-reviewer`, `home-automation`. Avoid generic names like `worker` or `service`.
-- **Hostname inside the agent host:** `hermes-<agent-type>-<NN>` where NN is the instance number. Examples: `hermes-log-analyzer-01`, `hermes-pdf-summarizer-02`. This naming is platform-independent — the same hostname pattern applies whether the host is a Proxmox CT, a Docker container, a cloud VM, or a bare-metal box.
+- **Hostname inside the agent host:** depends on the [host-to-agent model](../README.md#host-to-agent-model--hybrid-when-to-use-which) you picked for this agent — decide *before* you create the host:
+    - **Pattern A — Dedicated host per agent:** `hermes-<agent-type>-<NN>` where `<agent-type>` is the agent directory name and `<NN>` is the instance number. Examples: `hermes-log-analyzer-01`, `hermes-pdf-summarizer-02`. Drop `-<NN>` if you have only one of that type (`hermes-orchestrator`).
+    - **Pattern B — Shared multi-agent host:** `hermes-multi-agent` (append `-<NN>` only if you scale to more than one shared host). The agents are listed *inside* the host (`systemctl list-units 'hermes-*'`), not encoded in the hostname.
+    - The convention is platform-independent — the same hostname pattern applies whether the host is a Proxmox CT, a Docker container, a cloud VM, or a bare-metal box.
 - **Platform-specific identifiers** (Proxmox CT IDs, Docker container names, cloud instance tags, etc.) follow the conventions in the platform guide you're using. Decide on a block per agent type and document it in the agent's `README.md`.
 
 ---
