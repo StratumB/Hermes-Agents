@@ -9,6 +9,7 @@
 ## Contents
 
 0. [Prerequisites](#0-prerequisites) — gather these before clicking *Create CT*. **Already have everything?** Jump to [§1](#1-download-the-debian-13-template).
+   - [0.1 Decide the host-to-agent model](#01-decide-the-host-to-agent-model) — **mandatory pre-step**: pick Pattern A (1 agent per CT) or Pattern B (multi-agent shared CT) *before* you start the wizard. The hostname, sizing, and clone strategy all flex on this.
 1. [Download the Debian 13 template](#1-download-the-debian-13-template) — **already have the template on the node?** Jump to [§2](#2-launch-the-wizard).
 2. [Launch the wizard](#2-launch-the-wizard)
 3. [Tab: General](#3-tab-general)
@@ -28,6 +29,31 @@
 ## 0. Prerequisites
 
 Before you click **Create CT**, have these things lined up. Skipping any of them turns a 5-minute job into a 20-minute one.
+
+### 0.1 Decide the host-to-agent model
+
+**Do this first — it shapes the wizard fields that follow.** This guide builds *one* CT, but how that CT will be used is your choice, and the wizard inputs (hostname above all, but also memory and disk sizing) flex on it.
+
+Two patterns, documented in detail in the [root README's host-to-agent model section](../../README.md#host-to-agent-model--hybrid-when-to-use-which):
+
+| Pattern | What it means | When to pick it |
+|---|---|---|
+| **A — Dedicated CT per agent** | This CT will host exactly one Hermes agent as a long-running service. | Production-grade agent, distinct runtime needs, needs LXC privileges others don't, or you want to snapshot/clone this agent independently. **Default when in doubt.** |
+| **B — Multi-agent shared CT** | This CT will host two or more Hermes agents as separate processes/systemd services on the same Debian userland. | Agents share dependencies, workloads are light, agents legitimately share state (model cache, embeddings index), or you're prototyping. |
+
+**Concrete consequences inside this guide:**
+
+| Wizard field | Pattern A | Pattern B |
+|---|---|---|
+| **Hostname** (§3) | `hermes-<role>-<nn>` (e.g. `hermes-worker-01`) — the role identifies the single agent the CT hosts. Drop `-<nn>` if there's only one of that role in the fleet. | `hermes-multi-agent` — no role, because no single role describes this CT. Append `-<nn>` (e.g. `hermes-multi-agent-01`) only if you scale to more than one shared CT. |
+| **Disk size** (§5) | 64 GiB per the agreed Hermes profile. | Same baseline, but consider sizing up if agents will keep separate per-agent caches inside the shared CT. |
+| **Memory** (§7) | 8 GiB per the Hermes profile, sized for one agent's working set. | Sum the per-agent memory estimates and add ~25% headroom — undersizing here causes one agent's spike to OOM-kill its neighbors. |
+| **Features** (§12.1) | Set per the single agent's needs (e.g. `nesting=1` only if *this* agent runs Docker). | Union of the features any hosted agent needs. Raises the privilege floor — accept it consciously. |
+| **Snapshot/clone** (§12.4) | Cloning produces a new dedicated-agent host. | Cloning produces a new shared host — be deliberate about whether neighbors come along for the ride. |
+
+**Write your choice down somewhere** (the CT description field is a good spot) so the next operator doesn't have to reverse-engineer it from the hostname.
+
+Now continue with the rest of the prerequisites:
 
 1. **A reachable Proxmox 9.1.1 host** on the local network. Web UI at `https://<pve-host>:8006`, logged in as a user with `PVEAdmin` or equivalent on the target node.
 2. **An unused CT ID.** Proxmox suggests the next free integer (typically 100, 101…). The ID is permanent — pick something that fits whatever naming/numbering scheme you intend for the fleet (e.g. 100-block for agents, 200-block for shared infra).
@@ -68,7 +94,9 @@ This tab establishes identity, ownership, and the root login.
 
 | Field | Value | Why |
 |---|---|---|
-| **Hostname** | `hermes-<role>-<nn>` (e.g. `hermes-worker-01`) | The hostname is written into `/etc/hostname` and broadcast over the network — make it self-describing. Stick to a convention you can grep across the fleet. |
+| **Hostname** | **Depends on your §0.1 choice — pick the matching row below.** The hostname is written into `/etc/hostname` and broadcast over the network — make it self-describing. Stick to the convention so you can grep across the fleet. | — |
+| ↳ Pattern A (1 agent per CT) | `hermes-<role>-<nn>` (e.g. `hermes-worker-01`). Drop `-<nn>` if you have only one of that role (e.g. `hermes-orchestrator`). | The `<role>` identifies the single agent this CT hosts — readable in `ps`, in `ssh` prompts, and in your inventory. |
+| ↳ Pattern B (multi-agent CT) | `hermes-multi-agent`. Append `-<nn>` (e.g. `hermes-multi-agent-01`) only if you ever stand up a second shared CT. | No `<role>` because no single role describes this CT — the agents are listed *inside* (e.g. `systemctl list-units hermes-*`), not in the hostname. |
 | **Password** | The strong root password from §0 step 5 | Set even though we'll prefer SSH keys. This is the fallback if your key is ever lost or sshd is misconfigured. Without it, console access via the Proxmox UI also fails. |
 | **Confirm password** | (same) | — |
 | **SSH public key(s)** | Paste your OpenSSH public key | Primary auth path. Proxmox writes this to `/root/.ssh/authorized_keys` inside the CT at first boot. Paste the *entire* single line including the `ssh-ed25519` prefix and trailing comment. Multiple keys: one per line. |
@@ -202,7 +230,7 @@ The instant the task completes:
 ssh -i ~/.ssh/id_ed25519 root@192.168.1.50
 ```
 
-Expect to land at a `root@hermes-worker-01:~#` prompt without a password prompt. If you get challenged for a password, your key didn't land — most likely cause is a malformed paste (missing the `ssh-ed25519` prefix or extra whitespace). Recover via the Proxmox console (`>_ Console` button on the CT in the UI), log in as `root` with the fallback password from §0 step 5, and inspect `/root/.ssh/authorized_keys`.
+Expect to land at a `root@<your-hostname>:~#` prompt (e.g. `root@hermes-worker-01` for Pattern A, `root@hermes-multi-agent` for Pattern B) without a password prompt. If you get challenged for a password, your key didn't land — most likely cause is a malformed paste (missing the `ssh-ed25519` prefix or extra whitespace). Recover via the Proxmox console (`>_ Console` button on the CT in the UI), log in as `root` with the fallback password from §0 step 5, and inspect `/root/.ssh/authorized_keys`.
 
 Sanity checks once you're in:
 
@@ -293,12 +321,18 @@ pct stop 100
 pct template 100        # marks CT 100 as a template — read-only, not bootable
 ```
 
-Then clone for every new agent:
+Then clone for every new host (substitute the hostname per your §0.1 pattern):
 
 ```bash
-pct clone 100 101 --hostname hermes-worker-02 --full   # full clone, independent disk
-# or
-pct clone 100 101 --hostname hermes-worker-02          # linked clone (if storage supports it)
+# Pattern A — each clone is a new dedicated-agent host; vary <role> and/or <nn>
+pct clone 100 101 --hostname hermes-worker-02 --full          # full clone, independent disk
+pct clone 100 102 --hostname hermes-analyzer-01 --full        # different role, same template baseline
+
+# Pattern B — each clone is a new multi-agent host; usually only useful at >1 shared host
+pct clone 100 101 --hostname hermes-multi-agent-02 --full
+
+# Either pattern — linked clone (if storage supports it) for ephemeral / test hosts
+pct clone 100 199 --hostname hermes-worker-99                 # linked, fast, parent-dependent
 ```
 
 **Full vs linked:**
